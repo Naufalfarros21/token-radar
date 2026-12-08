@@ -8,7 +8,7 @@ Token launch radar: a dashboard ranking DefiLlama protocols that do not yet have
 
 ## The model
 
-Implied value = category size-curve multiple × TVL × fitted launch odds. The multiple is fitted per category from the snapshot's own traded protocols (log-log market-cap vs TVL, shrunk toward the global median, clipped 0.02–1.5x); the odds come from a logistic model on the snapshot (TVL, 7-day growth, age since listing, chains, category launch rate), validated held-out with AUC and Brier and checked against a placebo that must fail. Every row carries a costed farm plan with a break-even airdrop share.
+Implied value = category multiple × TVL × fitted launch odds. The multiple is a log-log size curve per category where at least 8 protocols trade (shrunk toward the global median, clipped 0.02–1.5x); where fewer trade it is the category's median mcap/TVL blended with the global median at weight n/(n+5), and where none trade it is the global median. The odds are an ensemble of two logistic models on the snapshot (TVL, 7-day growth, age, chains, category and chain launch rates, TVL rank and share inside the category, TVL velocity), validated held-out (random split and walk-forward, each repeated and reported as a mean) with AUC and Brier and checked against a placebo that must fail. Every row carries a costed farm plan with a break-even airdrop share.
 
 ## Run it
 

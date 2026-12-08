@@ -146,7 +146,7 @@
     var v = DATA.validation;
     return el('div', { class: 'shell' },
       el('header', { class: 'top' },
-        el('div', { class: 'brand' }, el('span', { class: 'dot' }), el('span', { class: 'brand-name' }, 'Token Radar · radar-2')),
+        el('div', { class: 'brand' }, el('span', { class: 'dot' }), el('span', { class: 'brand-name' }, 'Token Radar · radar-3')),
         el('div', { class: 'top-meta' },
           el('span', null, 'Snapshot ', el('b', null, DATA.as_of)),
           el('span', null, 'Source ', el('b', null, 'DefiLlama')),
@@ -156,7 +156,7 @@
       el('section', { class: 'lede' },
         el('div', null,
           el('h1', null, 'Pre-token protocols, ranked by what a launch would be worth'),
-          el('p', null, 'Every protocol below records no token on DefiLlama. The board ranks them by implied launch value — a fitted size-curve multiple times TVL times fitted launch odds — and gives each one a costed farm plan. Nothing here predicts whether or when a token launches.'),
+          el('p', null, 'Every protocol below records no token on DefiLlama. The board ranks them by implied launch value — a fitted size-curve multiple (or a shrunk category median where too few protocols in the category trade) times TVL times fitted launch odds, the odds being an ensemble of two logistic models — and gives each one a costed farm plan. Nothing here predicts whether or when a token launches.'),
           el('div', { class: 'formula' }, DATA.formula)
         ),
         el('div', { class: 'evidence' },
@@ -305,6 +305,11 @@
     if (!row) return null;
     var v = row.farm_verdict;
     var recomputed = Math.max(1, Math.round(row.model.multiple * row.tvl_usd * row.model.odds));
+    var curveText = row.model.multiple_curve === 'global median'
+      ? 'the global median mcap/TVL ratio, because no protocol in this category trades yet'
+      : row.model.multiple_curve.indexOf('median (n=') >= 0
+        ? 'the ' + row.model.multiple_curve + ' ratio, shrunk toward the global median because too few protocols in the category trade to fit a curve'
+        : 'the ' + row.model.multiple_curve + ' size curve fitted on the snapshot’s traded protocols';
     var drawer = el('aside', { class: 'detail', 'aria-label': 'Protocol detail' },
       el('div', { class: 'detail-head' },
         el('div', null,
@@ -329,7 +334,7 @@
           el('div', null, el('span', null, '× launch odds'), el('b', null, '× ' + row.model.odds.toFixed(3))),
           el('div', null, el('span', null, 'recomputed in this page'), el('b', null, fmtExact(recomputed) + (recomputed === row.implied_value_usd ? ' — matches board.json' : ' — differs from board.json')))
         ),
-        el('p', null, 'The multiple is the ' + row.model.multiple_curve + ' size curve fitted on the snapshot’s traded protocols; the odds are the logistic model’s read of this protocol’s TVL, growth, age, chains and category launch rate.')
+        el('p', null, 'The multiple is the ' + curveText + '; the odds are the ensemble’s read of this protocol’s TVL, growth, age, chains and category launch rate.')
       ),
       el('div', { class: 'section' },
         el('h3', null, 'Farm verdict'),
@@ -359,16 +364,18 @@
     var fitted = DATA.curves.filter(function (c) { return c.fitted; }).slice(0, 8);
     return el('section', { class: 'panel method' },
       el('h2', null, 'How the model is built, and how it was tested'),
-      el('p', null, 'The multiple per category is a log-log market-cap-vs-TVL curve fitted on the snapshot’s traded protocols (robust refit, slope clipped to 0.3–1.0), shrunk a quarter of the way toward the global median and clipped to 0.02–1.5x. The odds are a logistic model on log TVL, 7-day growth, age, chain count and the category’s launch rate. No protocol name is ever special-cased.'),
+      el('p', null, 'The multiple per category is a log-log market-cap-vs-TVL curve fitted on the snapshot’s traded protocols (robust refit, slope clipped to 0.3–1.0) where at least 8 trade, shrunk a quarter of the way toward the global median and clipped to 0.02–1.5x. Where 1–7 trade, the multiple is the category’s median mcap/TVL blended with the global median at weight n/(n+5), so one traded peer cannot set the price; where none trade, it is the global median ratio. The odds are an ensemble of two logistic models on the same rows — one on five plain features (log TVL, 7-day growth, age, chain count, category launch rate), one on thirteen (those plus log age, the protocol’s TVL rank and share inside its category, first-chain launch rate, chain count, TVL velocity and growth relative to its category) — and the odds are their mean. No protocol name is ever special-cased.'),
       el('table', null,
         el('thead', null, el('tr', null, el('th', null, 'Test'), el('th', { class: 'num' }, 'Train'), el('th', { class: 'num' }, 'Test'), el('th', { class: 'num' }, 'AUC'), el('th', { class: 'num' }, 'Brier'))),
         el('tbody', null,
           el('tr', null, el('td', null, v.random_split.name), el('td', { class: 'num' }, String(v.random_split.train_size)), el('td', { class: 'num' }, String(v.random_split.test_size)), el('td', { class: 'num' }, v.random_split.auc.toFixed(3)), el('td', { class: 'num' }, v.random_split.brier.toFixed(3))),
+          el('tr', null, el('td', null, 'Random 80/20, mean of 5 seeds'), el('td', { class: 'num' }, '—'), el('td', { class: 'num' }, '—'), el('td', { class: 'num' }, v.random_mean.auc.toFixed(3)), el('td', { class: 'num' }, v.random_mean.brier.toFixed(3))),
           el('tr', null, el('td', null, v.walk_forward.name), el('td', { class: 'num' }, String(v.walk_forward.train_size)), el('td', { class: 'num' }, String(v.walk_forward.test_size)), el('td', { class: 'num' }, v.walk_forward.auc.toFixed(3)), el('td', { class: 'num' }, v.walk_forward.brier.toFixed(3))),
+          el('tr', null, el('td', null, 'Walk-forward, mean of 3 listing-date cutoffs'), el('td', { class: 'num' }, '—'), el('td', { class: 'num' }, '—'), el('td', { class: 'num' }, v.walk_forward_mean.auc.toFixed(3)), el('td', { class: 'num' }, v.walk_forward_mean.brier.toFixed(3))),
           el('tr', null, el('td', null, 'Placebo: labels shuffled (' + v.placebo_seeds + ' seeds, mean AUC)'), el('td', { class: 'num' }, '—'), el('td', { class: 'num' }, '—'), el('td', { class: 'num' }, v.placebo_mean_auc.toFixed(3)), el('td', { class: 'num' }, '—'))
         )
       ),
-      el('p', null, 'Fitted curves with at least 8 traded protocols: ' + fitted.map(function (c) { return c.category + ' (n=' + c.traded_count + ', slope ' + c.slope.toFixed(2) + ')'; }).join('; ') + '. Categories with fewer traded protocols use the global curve.'),
+      el('p', null, 'Fitted curves with at least 8 traded protocols: ' + fitted.map(function (c) { return c.category + ' (n=' + c.traded_count + ', slope ' + c.slope.toFixed(2) + ')'; }).join('; ') + '. ' + DATA.curves.filter(function (c) { return c.rule === 'median'; }).length + ' categories use a shrunk median instead; categories with no traded protocol use the global median.'),
       el('div', { class: 'check-line' }, 'Self-check: ' + DATA.board_size + ' rows · ' + DATA.watchlist_size + '/' + DATA.watchlist_size + ' watchlist · ranks 1–' + DATA.board_size + ' · implied value never rises with rank · farm steps 3–12 each · ' + DATA.lanes.total + ' protocols accounted for (' + DATA.lanes.ranked + ' ranked + ' + DATA.lanes.unranked_pretoken + ' unranked pre-token + ' + DATA.lanes.live_token + ' live-token).'),
       el('p', { class: 'foot' }, 'Data: DefiLlama protocols API, fetched 2026-11-14. Airdrop economics use the 2026 norm: 5–15% of supply, judged here at 8%; gas $15–40 a wallet a month on Ethereum mainnet, $0.01–0.10 a transaction on L2s, $2–5 to bridge. Figures tagged in the detail view are computed from this snapshot; the recipient count is a stated model assumption.')
     );
