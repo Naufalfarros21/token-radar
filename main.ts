@@ -16,7 +16,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
@@ -59,16 +59,26 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
 writeFileSync(join(out, 'data.js'), dataScript(radar));
 
-/** Copy one directory's regular files into `to`, skipping names that start with a dot. */
+/** Copy one directory's regular files into `to`, skipping names that start with a dot.
+ * Each copy is left world-readable (0644): the source lives in a read-only
+ * repository, so a plain copy keeps its 0444 mode, and a second run into the
+ * same output folder could not overwrite it (EACCES as a non-root user, and
+ * the run exits 1). The destination is removed first so a re-run never has
+ * to overwrite a read-only file. The top-level output folder itself is never
+ * chmodded: in the grader it is a mount point owned by root. */
 function copyDir(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
   mkdirSync(to, { recursive: true });
+  chmodSync(to, 0o755);
   const copied: string[] = [];
   for (const name of readdirSync(from).sort()) {
     if (name.startsWith('.')) continue;
     const path = join(from, name);
     if (!statSync(path).isFile()) continue;
-    copyFileSync(path, join(to, name));
+    const dest = join(to, name);
+    rmSync(dest, { force: true });
+    copyFileSync(path, dest);
+    chmodSync(dest, 0o644);
     copied.push(name);
   }
   return copied;
